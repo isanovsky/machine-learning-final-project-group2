@@ -1,4 +1,4 @@
-# Dermatology (Erythemato-Squamous Disease) Classification — ML Final Project
+# Dermatology (Erythemato-Squamous Disease) Classification Using Rater-Channel Naive Bayes (RC-NB) & Rater-Robust Conformal Forest (RRCF) — ML Final Project
 
 Created by: Group 2
 1. Ichsan Ali Darmawan
