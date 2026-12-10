@@ -118,8 +118,13 @@ def run_conformal_experiment(X: pd.DataFrame, y: np.ndarray, base_models: dict, 
                     for st, msk in sets.items():
                         rec.append((rep, k, i, name, st, a, scen, d, msk, np.nan))
                     if scen == "clean":
-                        # exact worst case over N_1(x): every re-rating x~ in N_1(x), with its own set
                         am = np.argmin(S, 1)
+                        # per-patient certificate of the point prediction: is the argmax identical for
+                        # every re-rating in N_k(x)? (k = 0 is the plain prediction, always "certified")
+                        for kk, n_k in ((0, 1), (1, n1), (2, n2)):
+                            cert = bool((am[:n_k] == am[0]).all())
+                            rec.append((rep, k, i, name, f"cert-{kk}", a, "clean", None, 1 << int(am[0]), float(cert)))
+                        # exact worst case over N_1(x): every re-rating x~ in N_1(x), with its own set
                         M = cp_masks(S, q)
                         worst = {
                             "argmax": [1 << int(am[g[0]]) for g in groups],
@@ -155,3 +160,69 @@ def summarize_sets(pat: pd.DataFrame, by=("model", "set_type", "alpha", "scenari
                 empty_rate=("empty", "mean"), stable_rate=("stable", "mean"), n=("covered", "size"))
     out["singleton_accuracy"] = out.n_singleton_correct / out.n_singleton.replace(0, np.nan)
     return out.drop(columns=["n_singleton_correct", "n_singleton"])
+
+
+def worst_case_k2(X: pd.DataFrame, y: np.ndarray, base_models: dict, cv, alpha=0.05, cal_frac=0.25, mode="all",
+                  seed=SEED, ordinal=None, levels=4, verbose=True):
+    """Exact worst case over N_2(x): every re-rating x~ with up to TWO scores changed by ±1.
+
+    For each x~ in N_2(x) the sets argmax, CP, RCP-1 and RCP-2 are computed on x~ itself (RCP-k(x~) needs
+    N_k(x~), so the scored pool is the union of N_2(x~) over all x~ in N_2(x), i.e. points up to 4 moves
+    away). A patient is covered by a set type only if the true class is in the set for EVERY x~.
+    Theory: y in CP(x) implies y in RCP-2(x~) for all x~ in N_2(x); 'violation' counts must be 0.
+    Feasible for WBC (|N_2| ~ 90); for Dermatology (|N_2| ~ 900) the pool would be ~10^5 points per patient.
+    """
+    ordinal = list(ORDINAL if ordinal is None else ordinal)
+    ord_idx = np.array([list(X.columns).index(c) for c in ordinal])
+    Xv = X.to_numpy(float)
+    cols = list(X.columns)
+
+    def _key(r):
+        return tuple(np.where(np.isnan(r), -999.0, r))
+
+    rec = []
+    for k, (tr, te) in enumerate(cv.split(X, y)):
+        ptr, cal = train_test_split(tr, test_size=cal_frac, stratify=y[tr], random_state=seed + k)
+        blocks, meta = [], []
+        for i in te:
+            N2 = neighbourhood(Xv[i], ord_idx, k=2, mode=mode, levels=levels)
+            key, rows, groups, n1s = {}, [], [], []
+            for z in N2:
+                nb = neighbourhood(z, ord_idx, k=2, mode=mode, levels=levels)
+                dn, up = _valid_moves(z[ord_idx], mode, levels)
+                n1s.append(1 + int(dn.sum()) + int(up.sum()))
+                idx = []
+                for r in nb:
+                    t = _key(r)
+                    if t not in key:
+                        key[t] = len(rows); rows.append(r)
+                    idx.append(key[t])
+                groups.append(np.array(idx))
+            meta.append((i, sum(b.shape[0] for b in blocks), len(rows), groups, n1s))
+            blocks.append(np.asarray(rows))
+        big = pd.DataFrame(np.vstack(blocks), columns=cols)
+        for name, est in base_models.items():
+            m = clone(est).fit(X.iloc[ptr], y[ptr])
+            s_cal = 1 - m.predict_proba(X.iloc[cal])[np.arange(len(cal)), y[cal]]
+            q = conformal_q(s_cal, alpha)
+            S_all = 1 - m.predict_proba(big)
+            for i, start, size, groups, n1s in meta:
+                S = S_all[start:start + size]
+                am = np.argmin(S, 1)
+                M = cp_masks(S, q)
+                sets = {
+                    "argmax": np.array([1 << int(am[g[0]]) for g in groups]),
+                    "CP": np.array([int(M[g[0]]) for g in groups]),
+                    "RCP-1": np.array([int(np.bitwise_or.reduce(M[g[:n]])) for g, n in zip(groups, n1s)]),
+                    "RCP-2": np.array([int(np.bitwise_or.reduce(M[g])) for g in groups]),
+                }
+                cp_clean = bool(has(sets["CP"][0], y[i]))
+                for st, masks in sets.items():
+                    cov = has(masks, y[i])
+                    rec.append({"fold": k, "patient": i, "model": name, "set_type": st,
+                                "covered_all": bool(cov.all()), "worst_size": int(popcount(masks).max()),
+                                "mean_size": float(popcount(masks).mean()), "stable": bool((masks == masks[0]).all()),
+                                "violation": bool(st == "RCP-2" and cp_clean and not cov.all())})
+        if verbose:
+            print(f"fold {k + 1}/{cv.get_n_splits()} done ({big.shape[0]} scored rows)")
+    return pd.DataFrame(rec)

@@ -17,8 +17,8 @@ machine-learning-project/
 ├── notebooks/
 │   ├── 01_EDA.ipynb              # exploratory data analysis (H1-H12) with explanations
 │   ├── 02_Baselines_Overfitting.ipynb   # 9 baseline models + overfitting & leakage analysis
-│   ├── 03_RRCF_RCNB.ipynb        # proposed model: rater-robust conformal sets (RRCF) + RC-NB
-│   └── 04_WBC_Second_Dataset.ipynb      # second dataset: EDA, baselines, overfitting, RRCF, cross-dataset
+│   ├── 03_RRCP_RCNB.ipynb        # proposed model: RRCP (rater-robust conformal prediction) + RC-NB
+│   └── 04_WBC_Second_Dataset.ipynb      # second dataset: EDA, baselines, overfitting, RRCP, cross-dataset
 ├── src/                          # shared code used by the notebooks
 │   ├── config.py                 # paths, seed, feature groups, class names
 │   ├── data.py                   # loading + validation of the CSV
@@ -49,7 +49,7 @@ python -m ipykernel install --user --name derm-ml --display-name "Python (derm-m
 jupyter lab
 ```
 
-Then open `notebooks/01_EDA.ipynb`, choose the kernel **Python (derm-ml)**, and run *Run → Run All Cells*. Do the same for `02_Baselines_Overfitting.ipynb`, `03_RRCF_RCNB.ipynb` and `04_WBC_Second_Dataset.ipynb`.
+Then open `notebooks/01_EDA.ipynb`, choose the kernel **Python (derm-ml)**, and run *Run → Run All Cells*. Do the same for `02_Baselines_Overfitting.ipynb`, `03_RRCP_RCNB.ipynb` and `04_WBC_Second_Dataset.ipynb`.
 
 Run the notebooks in order (01 → 04; notebook 04 reads the saved results of 03 for the cross-dataset table). Approximate runtimes: 01 under 1 minute, 02 about 4–10 minutes, 03 about 12–15 minutes, 04 about 7 minutes. Notebooks 02–04 have a `FAST = True` switch in their first code cell for a 2–3 minute check run.
 
@@ -59,7 +59,7 @@ To run everything without opening Jupyter:
 cd notebooks
 jupyter nbconvert --to notebook --execute --inplace 01_EDA.ipynb
 jupyter nbconvert --to notebook --execute --inplace 02_Baselines_Overfitting.ipynb
-jupyter nbconvert --to notebook --execute --inplace 03_RRCF_RCNB.ipynb --ExecutePreprocessor.timeout=3600
+jupyter nbconvert --to notebook --execute --inplace 03_RRCP_RCNB.ipynb --ExecutePreprocessor.timeout=3600
 jupyter nbconvert --to notebook --execute --inplace 04_WBC_Second_Dataset.ipynb --ExecutePreprocessor.timeout=3600
 ```
 
@@ -85,9 +85,17 @@ If PowerShell blocks `Activate.ps1`, run once: `Set-ExecutionPolicy -Scope Curre
 | CART (gini) | 0.9396 ± 0.0209 | 0.9247 ± 0.0309 |
 | C4.5-like (entropy) | 0.9358 ± 0.0304 | 0.9126 ± 0.0373 |
 
+## Proposed model
+
+**RRCP + RC-NB** (two layers):
+1. **RC-NB** (Rater-Channel Naive Bayes) is the base model. It is a categorical Naive Bayes in which every clinician score is modelled as a noisy (±1) copy of a latent true score.
+2. **RRCP** (Rater-Robust Conformal Prediction) turns the probabilities into a set of diagnoses. The set is the union of split-conformal sets over **all** re-ratings of up to k scores by ±1, found by exact enumeration with no smoothing. It is guaranteed to contain the true diagnosis with probability ≥ 1 − α for any such re-rating (theorem and proof in notebook 03, Section 4.0).
+
+RRCP works on top of any base model. RF, ExtraTrees, CatNB and RF-aug (Random Forest trained with simulated re-ratings) are compared as alternative bases.
+
 ## Proposed model results (notebook 03, α = 0.05, worst single ±1 re-rating)
 
-| Base model | Clean accuracy | Worst-case argmax accuracy | Standard CP coverage | **RCP-1 coverage** | RCP-1 mean set size |
+| Base model under RRCP | Clean accuracy | Worst-case argmax accuracy | Standard CP coverage | **RRCP (k=1) coverage** | RRCP mean set size |
 |---|---|---|---|---|---|
 | RF | 0.9724 | 0.819 | 0.870 | **0.992** | 1.896 |
 | RF-aug (modified) | 0.9724 | 0.863 | 0.904 | **0.994** | 1.678 |
@@ -104,3 +112,16 @@ If PowerShell blocks `Activate.ps1`, run once: `Set-ExecutionPolicy -Scope Curre
 | RC-NB (modified) | 0.9728 | 0.9521 | 0.62 pp | 0.968 | **0.974** | 1.032 |
 
 Worst-case drop = clean accuracy minus accuracy under the worst single ±1 re-rating (Dermatology: 8.7–15.5 pp).
+
+## Certificates and k = 2 (notebooks 03 and 04)
+
+Certified accuracy is the fraction of patients whose diagnosis is correct **and** unchanged for every re-rating of up to k scores by ±1, found by exact enumeration.
+
+| Base model | Derm k=1 | Derm k=2 | WBC k=1 | WBC k=2 |
+|---|---|---|---|---|
+| RF | 0.819 | 0.602 | 0.950 | 0.938 |
+| RF-aug | 0.863 | 0.717 | 0.943 | 0.930 |
+| CatNB | 0.860 | 0.698 | 0.964 | 0.941 |
+| **RC-NB** | **0.888** | **0.759** | **0.966** | **0.951** |
+
+WBC exact worst case for k = 2, enumerating every re-rating of up to two scores: RRCP (RCP-2) covers 0.973–0.976 with 0 violations of the theorem. The standard conformal set falls to 0.938–0.954.

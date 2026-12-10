@@ -13,7 +13,7 @@ code = lambda s: C.append(("code", s))  # noqa: E731
 md(r"""
 # 04 — Second Dataset: Wisconsin Breast Cancer (Original)
 
-**Why a second dataset?** One dataset of 366 patients is not enough to claim that RRCF and RC-NB work in general. The second dataset must have the **same kind of inputs**: scores assigned by a human expert on an ordinal scale, so that the rater threat model makes sense.
+**Why a second dataset?** One dataset of 366 patients is not enough to claim that RRCP and RC-NB work in general. The second dataset must have the **same kind of inputs**: scores assigned by a human expert on an ordinal scale, so that the rater threat model makes sense.
 
 **Dataset.** Wisconsin Breast Cancer (Original), UCI id 15 (Wolberg & Mangasarian, 1990): 699 fine-needle aspirates of breast masses. A cytologist scored 9 cell features on an integer **1–10 scale** (clump thickness, uniformity of cell size and shape, marginal adhesion, single epithelial cell size, bare nuclei, bland chromatin, normal nucleoli, mitoses). Target: benign (458) vs malignant (241).
 *This is not the Kaggle "WDBC" dataset (569 cases, 30 continuous image measurements), which has no human-rated features.*
@@ -52,7 +52,7 @@ from src.config import RESULTS_DIR, SEED
 from src.wbc import WBC_CLASSES, WBC_FEATURES, WBC_LEVELS, get_wbc_xy, load_wbc
 from src.models import get_rater_models
 from src.rater import RaterChannelNB, RaterNoiseAugmented, add_rater_noise, implied_kappa, neighbourhood
-from src.conformal import run_conformal_experiment, summarize_sets
+from src.conformal import run_conformal_experiment, summarize_sets, worst_case_k2
 from src.evaluation import compare_to_reference, corrected_ttest, make_cv, run_cv, summarize
 from src.plotting import (PALETTE, bar_labeled, barh_labeled, grouped_barh, heatmap_labeled, line_labeled,
                           save, setup, vfig)
@@ -268,9 +268,9 @@ grouped_barh(axes[0], perm_tab.index, {"true labels": perm_tab.true_score.values
 save(fig, "wbc_permutation")
 """)
 
-# ------------------------------------------------------------------ 4. RRCF
+# ------------------------------------------------------------------ 4. RRCP
 md(r"""
-## 4. RRCF on WBC: prediction sets under re-rating
+## 4. RRCP on WBC: prediction sets under re-rating
 Same protocol as notebook 03: 75% of each training fold trains the model, 25% calibrates *q*. Scenarios: `clean`, random re-rating `noise_ρ`, and `worst1` (the worst of all single ±1 re-ratings).
 """)
 code(r"""
@@ -280,8 +280,9 @@ pat, cfolds = run_conformal_experiment(X, y, RM, make_cv(n_repeats=N_REPEATS), a
 print(f"done in {time.time() - t0:.0f} s | {len(pat):,} rows")
 MODELS = list(RM)
 SETS = ["argmax", "CP", "NbrVote-1", "RCP-1", "RCP-2"]
+pat["cert_ok"] = pat.covered & (pat.stable == 1)
 res = summarize_sets(pat)
-res.to_csv(RESULTS_DIR / "wbc_rrcf_set_summary.csv")
+res.to_csv(RESULTS_DIR / "wbc_rrcp_set_summary.csv")
 chk = []
 for (m, a), g in pat.groupby(["model", "alpha"]):
     c = g[(g.set_type == "CP") & (g.scenario == "clean")].set_index(["fold", "patient"]).covered
@@ -299,7 +300,7 @@ tab = tab[tab.scenario.isin(["clean", "noise_0.20", "worst1"])]
 tab = tab.pivot_table(index=["model", "set_type"], columns="scenario", values=["coverage", "mean_size", "singleton_rate"])
 tab = tab.reindex(pd.MultiIndex.from_product([MODELS, SETS])).dropna(how="all")
 display(tab.round(3))
-tab.to_csv(RESULTS_DIR / "wbc_rrcf_main_table_alpha005.csv")
+tab.to_csv(RESULTS_DIR / "wbc_rrcp_main_table_alpha005.csv")
 
 w = main.xs("worst1", level="scenario")["coverage"].unstack("set_type").loc[MODELS]
 r1 = main.xs("RCP-1", level="set_type")
@@ -312,7 +313,7 @@ axes[0].axvline(1 - ALPHA, ls="--", color="black", lw=1)
 grouped_barh(axes[1], MODELS, {s: size_tab[s].values for s in size_tab.columns}, fmt="{:.3f}",
              colors=[PALETTE[1], PALETTE[2], PALETTE[3]], xlim=(0.95, 1.25),
              title="WBC: RCP-1 mean set size (1 = single diagnosis, 2 = 'benign or malignant')", xlabel="Labels per sample")
-save(fig, "wbc_rrcf_coverage_size")
+save(fig, "wbc_rrcp_coverage_size")
 """)
 code(r"""
 SC = ["clean"] + [f"noise_{r:.2f}" for r in RHOS]
@@ -325,7 +326,7 @@ for ax, m in zip(axes, SHOW):
     heatmap_labeled(ax, hm, fmt=".3f", cmap="RdYlGn", vmin=0.80, vmax=1.0, annot_size=10,
                     title=f"WBC {m}: coverage under random re-rating (alpha = {ALPHA})")
     ax.set_xlabel("re-rating noise (rho = 0.00 is the clean data)")
-save(fig, "wbc_rrcf_coverage_vs_rho")
+save(fig, "wbc_rrcp_coverage_vs_rho")
 """)
 code(r"""
 n_test = len(y) / 5; n_train = len(y) - n_test
@@ -333,8 +334,10 @@ def per_fold(col, st, sc):
     g = pat[(pat.alpha == ALPHA) & (pat.set_type == st) & (pat.scenario == sc)]
     return g.groupby(["model", "fold"])[col].mean().unstack("model")
 rows = []
-for a, b in [("RF-aug", "RF"), ("RC-NB", "CatNB")]:
-    for lab, pf in [("RCP-1 worst-case set size", per_fold("size", "RCP-1", "worst1")),
+PAIRS = [("RF-aug", "RF"), ("RC-NB", "CatNB"), ("RC-NB", "RF-aug"), ("RC-NB", "ExtraTrees"), ("RC-NB", "RF")]
+for a, b in PAIRS:
+    for lab, pf in [("certified accuracy (k=1)", per_fold("cert_ok", "cert-1", "clean")),
+                    ("RCP-1 worst-case set size", per_fold("size", "RCP-1", "worst1")),
                     ("worst-case argmax accuracy", per_fold("covered", "argmax", "worst1")),
                     ("argmax accuracy, rho_test=0.20", per_fold("covered", "argmax", "noise_0.20")),
                     ("argmax accuracy, rho_test=0.30", per_fold("covered", "argmax", "noise_0.30"))]:
@@ -343,7 +346,48 @@ for a, b in [("RF-aug", "RF"), ("RC-NB", "CatNB")]:
                      "diff": pf[a].mean() - pf[b].mean(), "t": t, "p_value": p})
 pt = pd.DataFrame(rows)
 display(pt.round(4))
-pt.to_csv(RESULTS_DIR / "wbc_rrcf_paired_tests.csv", index=False)
+pt.to_csv(RESULTS_DIR / "wbc_rrcp_paired_tests.csv", index=False)
+""")
+
+md(r"""
+### 4.1 Per-patient certificate and exact worst case for k = 2
+**Certificate.** For each sample, the diagnosis is *certified* for budget k if the argmax is identical for every re-rating of up to k scores by ±1 (exact enumeration of N_k(x)). *Certified accuracy* = correct **and** certified.
+
+**Exact worst case for k = 2.** On WBC, N₂(x) has only about 90 points, so the sets can also be evaluated for **every** x̃ ∈ N₂(x). Each x̃ needs its own N₂(x̃), so the scored pool contains all points up to 4 moves from x. A sample counts as covered only if the true class is in the set for all x̃. The theorem (notebook 03, Section 4.0) predicts:
+- RCP-2 covers ≥ 1 − α in this worst case;
+- there are 0 violations of "y ∈ CP(x) ⇒ y ∈ RCP-2(x̃) for all x̃";
+- RCP-1, built for k = 1 only, has no guarantee here.
+
+This is run on 2 repeats (10 folds), because the pool is about 270,000 points per fold.
+""")
+code(r"""
+cert = (pat[(pat.alpha == ALPHA) & pat.set_type.str.startswith("cert-")]
+        .groupby(["model", "set_type"]).agg(certified_rate=("stable", "mean"), certified_accuracy=("cert_ok", "mean"))
+        .unstack("set_type"))
+cert_acc = cert["certified_accuracy"].loc[MODELS]; cert_rate = cert["certified_rate"].loc[MODELS]
+cert_tab = pd.concat({"certified accuracy": cert_acc, "certified rate": cert_rate}, axis=1)
+display(cert_tab.round(4))
+cert_tab.to_csv(RESULTS_DIR / "wbc_rrcp_certificates.csv")
+
+t0 = time.time()
+wk2 = worst_case_k2(X, y, RM, make_cv(n_repeats=1 if FAST else 2), alpha=ALPHA, verbose=False, **KW)
+print(f"k = 2 worst case done in {time.time() - t0:.0f} s | violations of the theorem: {int(wk2.violation.sum())}")
+assert wk2.violation.sum() == 0
+k2 = wk2.groupby(["model", "set_type"]).agg(worst_case_coverage=("covered_all", "mean"), mean_size=("mean_size", "mean"),
+                                            largest_set=("worst_size", "mean"), stable=("stable", "mean"))
+display(k2.round(4))
+k2.to_csv(RESULTS_DIR / "wbc_rrcp_worst_case_k2.csv")
+cov2 = k2["worst_case_coverage"].unstack("set_type").loc[MODELS]
+
+fig, axes = vfig(2, height=4.6)
+grouped_barh(axes[0], MODELS, {f"k = {k}": cert_acc[f"cert-{k}"].values for k in (0, 1, 2)}, fmt="{:.3f}",
+             colors=[PALETTE[1], PALETTE[2], PALETTE[3]], xlim=(0.85, 1.04),
+             title="WBC certified accuracy: correct AND unchanged for every re-rating of up to k scores", xlabel="Fraction of samples")
+grouped_barh(axes[1], MODELS, {s: cov2[s].values for s in ["argmax", "CP", "RCP-1", "RCP-2"]}, fmt="{:.3f}",
+             colors=[PALETTE[6], PALETTE[1], PALETTE[2], PALETTE[3]], xlim=(0.85, 1.04),
+             title=f"WBC coverage under the WORST re-rating of up to 2 scores (alpha = {ALPHA})", xlabel="Coverage")
+axes[1].axvline(1 - ALPHA, ls="--", color="black", lw=1)
+save(fig, "wbc_rrcp_certificates_k2")
 """)
 
 # ------------------------------------------------------------------ 5. cross-dataset
@@ -352,9 +396,9 @@ md(r"""
 The table below reads the saved results of notebook 03 (Dermatology) and this notebook (α = 0.05). The *drop* is clean argmax accuracy minus worst-case argmax accuracy: how much a single ±1 disagreement hurts.
 """)
 code(r"""
-derm_path = RESULTS_DIR / "rrcf_set_summary.csv"
+derm_path = RESULTS_DIR / "rrcp_set_summary.csv"
 rows = []
-for name, path in [("Dermatology", derm_path), ("WBC", RESULTS_DIR / "wbc_rrcf_set_summary.csv")]:
+for name, path in [("Dermatology", derm_path), ("WBC", RESULTS_DIR / "wbc_rrcp_set_summary.csv")]:
     if not path.exists():
         print(f"{path.name} not found - run notebook 03 first"); continue
     r = pd.read_csv(path)
@@ -389,31 +433,34 @@ md(r"""
 
 **1. The baselines are strong and no model overfits harmfully.**
 - CatNB 0.9731 and RC-NB 0.9728 are the most accurate. RF reaches 0.9680, and LogReg, SVM, kNN, ExtraTrees and RF-aug fall between 0.964 and 0.968. None differs significantly from RF (p ≥ 0.32). Only CART is significantly worse: −3.1 pp, p = 0.003.
-- CART overfits as on Dermatology: train 1.000 vs test 0.937 (gap 6.4 pp), with a flat learning curve and log-loss 2.18.
-- The forests memorise the training data (train 1.000) but generalise, with gaps of 3.2–3.5 pp and flat learning curves.
+- CART overfits: train 1.000 vs test 0.937 (gap 6.4 pp), with log-loss 2.18.
+- The forests memorise the training data but generalise, with gaps of 3.2–3.5 pp and flat learning curves.
 - CatNB and RC-NB have almost no gap (0.11–0.17 pp). The permutation test gives p = 0.0099: shuffled labels drop to the majority level (mean 0.60–0.61).
 
-**2. Leakage check: duplicated rows inflate the estimate a little.** 236 of 699 rows (34%) exactly repeat an earlier row, and no score vector occurs with both classes. After removing the duplicates, accuracy drops by 1.5–2.9 pp for every model (RF 0.968 → 0.953, RC-NB 0.973 → 0.952), but the model ranking does not change. The paper should report the deduplicated numbers next to the standard ones, because most published WBC results (often 96–97%) include the duplicates.
+**2. Leakage check: duplicated rows inflate the estimate a little.** 236 of 699 rows (34%) exactly repeat an earlier row, and no score vector occurs with both classes. Without the duplicates, accuracy drops by 1.5–2.9 pp (RF 0.968 → 0.953, RC-NB 0.973 → 0.952), but the model ranking does not change. The paper should report both numbers.
 
 **3. WBC is much less fragile to re-rating than Dermatology.**
-- The worst single ±1 re-rating costs only 0.6–2.3 pp of accuracy on WBC, against 8.7–15.5 pp on Dermatology.
-- Random re-rating barely changes accuracy, even at ρ = 0.30 (RF 0.968 → 0.966).
-- Reasons: a ±1 step is small on a 1–10 scale, there are only 2 classes, the 9 scores are strongly correlated (11 pairs with ρ ≥ 0.70) so one changed score is compensated by the others, and N₁ is small (at most 19 points vs up to 65).
+- The worst single ±1 re-rating costs only 0.6–2.3 pp of accuracy, against 8.7–15.5 pp on Dermatology.
+- With two changed scores, 93–95% of samples keep a correct, certified diagnosis (Dermatology: 60–76%).
+- Reasons: a ±1 step is small on a 1–10 scale, there are only 2 classes, and the 9 scores are strongly correlated (11 pairs with ρ ≥ 0.70).
 
-**4. The robust set keeps its guarantee here too, at almost no cost.**
-- RCP-1 worst-case coverage is 0.972–0.975 for all models (target 0.95), with 0 violations of the theorem.
-- The standard set CP sits at the target or just below it (0.948–0.968). Even mild re-rating already pushes it to the edge.
-- The price of robustness is tiny: RCP-1 is a single label for 93–97% of samples in the worst case (mean size 1.03–1.07).
+**4. RRCP keeps its guarantee, also in the exact k = 2 worst case.**
+- k = 1: RCP-1 worst-case coverage is 0.972–0.975 (target 0.95).
+- k = 2, every re-rating of up to two scores enumerated:
+  - RCP-2 covers 0.973–0.976, with 0 violations of the theorem.
+  - The standard set CP falls below the target for four of the five models (0.938–0.954).
+  - The argmax falls to 0.933–0.951.
+  - RCP-1, which has no k = 2 guarantee, still covers 0.963–0.971 here.
+- The price is tiny: mean RCP-2 set size 1.03–1.07 even in the worst case.
 
-**5. The modified base models give no measurable gain on WBC.** This is an honest negative result.
-- RF-aug vs RF: worst-case set size 1.069 vs 1.055 (p = 0.40); worst-case accuracy 0.944 vs 0.950 (p = 0.23).
-- RC-NB vs CatNB: set size 1.032 vs 1.042 (p = 0.14); worst-case accuracy 0.966 vs 0.964 (p = 0.45).
-- Training-time noise only helps when test-time re-rating actually changes predictions, which hardly happens on WBC. RC-NB remains the best base model overall: the highest accuracy (tied with CatNB), the smallest robust sets, and the lowest worst-case drop (0.62 pp).
+**5. Modified vs unmodified base models.**
+- Each modified model against its own unmodified version: no significant gain on WBC. RF-aug vs RF: worst-case accuracy 0.944 vs 0.950, p = 0.23. RC-NB vs CatNB: worst-case set size 1.032 vs 1.042, p = 0.14. Training-time noise only helps where re-rating actually changes predictions, which hardly happens here.
+- RC-NB against the forests is significantly better in certified (= worst-case, k = 1) accuracy: 0.966 vs RF-aug 0.944 (p = 0.005), vs ExtraTrees 0.953 (p = 0.043) and vs RF 0.950 (p = 0.004). It also has the highest k = 2 certified accuracy (0.951) and the smallest robust sets.
 
 **Overall verdict across both datasets.**
-- The **RRCF robust set** (the conformal part) transfers: guaranteed coverage under a single ±1 re-rating on both datasets, with sets that grow only where the data are genuinely fragile.
-- The **modified base models** (RF-aug, RC-NB) help where re-rating is harmful (Dermatology: significant gains) and are neutral where it is not (WBC). They never lose accuracy in a statistically significant way.
-- **Recommended final model: RRCF with the RC-NB base model.**
+- **RRCP** (the conformal layer) transfers. Its guarantee holds on both datasets, for k = 1, and for k = 2 where this was checked exactly. The sets grow only where the data are genuinely fragile.
+- **RC-NB** is the best base model on both datasets for certified accuracy and robust set size. The benefit of the rater channel over plain CatNB is significant on Dermatology (fragile data) and neutral on WBC (robust data).
+- **Recommended final model: RRCP + RC-NB.**
 """)
 
 build(C, ROOT / "notebooks" / "04_WBC_Second_Dataset.ipynb")
