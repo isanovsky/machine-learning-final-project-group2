@@ -1,0 +1,11 @@
+row_id,disease,nearest_neighbour_class,L1_distance
+41,PR,SEB,2.0
+43,SEB,PR,2.0
+143,LP,PR,21.0
+261,PR,SEB,3.0
+269,PR,SEB,3.0
+277,SEB,PR,3.0
+284,SEB,PR,3.0
+285,SEB,PR,3.0
+286,SEB,PR,4.0
+346,PR,SEB,5.0

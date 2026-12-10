@@ -1,0 +1,13 @@
+question,finding,rule for modelling
+H1 validity,"8 ages are '?', 1 age is 0; all scores within range",Treat age 0 as missing; no other cleaning needed
+H2 missingness,"missing ages sit in rows [33, 34, 35, 36, 119, 262, 263, 264, 265]; median age differs by class (9.5-40.0)",Impute age with the overall median INSIDE each training fold; never per class
+H3 imbalance,ratio 5.6; smallest class PRP = 20,"Stratified folds; report macro-F1 and per-class scores, not only accuracy"
+H4 duplicates/ambiguity,4 rows share all scores; 10 ambiguous patients,Expect a non-zero error floor; inspect errors on these patients
+H5 age shortcut,max AUC of age = 0.983 (PRP),Also evaluate every model WITHOUT age
+H6 sparsity,13 of 33 features are 0 for >= 80% of patients,"Use models that handle sparse ordinal inputs (trees, categorical NB)"
+H7 specific signs,11 features have >= 95% of non-zero cases in one class,Strong single signs -> high accuracy is easy; accuracy alone is not informative
+H8 views,mean MI clinical 0.270 vs histopathological 0.332,Report clinical-only vs full-feature results where relevant
+H9 pure rules,36 rules with purity >= 95% (29 histopathological),Label likely confirmed by biopsy; discuss in the paper
+H10 redundancy,23 pairs with |rho| >= 0.8,Prefer models robust to correlated inputs; no linear-model inference on coefficients
+H11 row order,212 same-class runs vs about 293 expected at random; unshuffled folds get a distorted class mix,ALWAYS shuffle when splitting (RepeatedStratifiedKFold)
+H12 difficulty,"1-NN error: clinical (11) 18.0%, histopathological (22) 5.5%, all scored (33) 2.7%",Hardest classes are where the models must be compared

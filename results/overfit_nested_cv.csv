@@ -1,0 +1,51 @@
+model,fold,inner_best,outer_test,best_params
+CART (gini),0,0.9417884278199884,0.972972972972973,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 1}"
+CART (gini),1,0.9658094681472823,0.9315068493150684,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 1}"
+CART (gini),2,0.9557568673290474,0.9452054794520548,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 1}"
+CART (gini),3,0.948977206312098,0.9452054794520548,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 1}"
+CART (gini),4,0.9420222092343659,0.9315068493150684,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 1}"
+CART (gini),5,0.9418468731735826,0.9324324324324325,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 3}"
+CART (gini),6,0.9420806545879602,0.9452054794520548,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 3}"
+CART (gini),7,0.9284044418468731,0.9315068493150684,"{'clf__max_depth': None, 'clf__min_samples_leaf': 1}"
+CART (gini),8,0.9455289304500292,0.9726027397260274,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 1}"
+CART (gini),9,0.9421390999415546,0.9452054794520548,"{'clf__max_depth': 8, 'clf__min_samples_leaf': 1}"
+RandomForest,0,0.9794856808883694,0.972972972972973,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1}"
+RandomForest,1,0.9659848042080654,0.958904109589041,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1}"
+RandomForest,2,0.9829339567504384,0.958904109589041,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 3}"
+RandomForest,3,0.9725891291642315,0.9726027397260274,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1}"
+RandomForest,4,0.9829339567504384,0.9726027397260274,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1}"
+RandomForest,5,0.9794856808883694,0.9594594594594594,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 3}"
+RandomForest,6,0.9659848042080654,0.9863013698630136,"{'clf__max_features': 0.5, 'clf__min_samples_leaf': 1}"
+RandomForest,7,0.9828755113968439,0.958904109589041,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1}"
+RandomForest,8,0.972822910578609,1.0,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 3}"
+RandomForest,9,0.9760958503798948,0.9726027397260274,"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 3}"
+LogReg,0,0.9794856808883694,0.9594594594594594,{'clf__C': 0.01}
+LogReg,1,0.9692577440093514,0.958904109589041,{'clf__C': 0.1}
+LogReg,2,0.9691992986557569,0.9863013698630136,{'clf__C': 0.1}
+LogReg,3,0.9725306838106371,0.9726027397260274,{'clf__C': 1}
+LogReg,4,0.9760958503798948,0.9726027397260274,{'clf__C': 0.01}
+LogReg,5,0.9691992986557569,0.9864864864864865,{'clf__C': 0.1}
+LogReg,6,0.9693746347165402,0.9726027397260274,{'clf__C': 10}
+LogReg,7,0.9760374050263005,0.958904109589041,{'clf__C': 0.1}
+LogReg,8,0.9796025715955581,0.9863013698630136,{'clf__C': 0.01}
+LogReg,9,0.9796025715955581,0.9452054794520548,{'clf__C': 1}
+SVM-RBF,0,0.9760374050263005,0.9594594594594594,"{'clf__C': 1, 'clf__gamma': 0.01}"
+SVM-RBF,1,0.9795441262419639,0.958904109589041,"{'clf__C': 3, 'clf__gamma': 0.01}"
+SVM-RBF,2,0.9760958503798948,0.9863013698630136,"{'clf__C': 1, 'clf__gamma': 'scale'}"
+SVM-RBF,3,0.9794856808883694,0.9726027397260274,"{'clf__C': 1, 'clf__gamma': 0.01}"
+SVM-RBF,4,0.9760374050263005,0.9726027397260274,"{'clf__C': 1, 'clf__gamma': 'scale'}"
+SVM-RBF,5,0.9760374050263005,0.9864864864864865,"{'clf__C': 1, 'clf__gamma': 0.01}"
+SVM-RBF,6,0.9624196376388078,0.9863013698630136,"{'clf__C': 1, 'clf__gamma': 0.01}"
+SVM-RBF,7,0.9828755113968439,0.958904109589041,"{'clf__C': 0.3, 'clf__gamma': 0.01}"
+SVM-RBF,8,0.9762127410870836,0.9863013698630136,"{'clf__C': 1, 'clf__gamma': 0.01}"
+SVM-RBF,9,0.9796610169491526,0.9726027397260274,"{'clf__C': 1, 'clf__gamma': 'scale'}"
+kNN (k=5),0,0.9555230859146697,0.972972972972973,{'clf__n_neighbors': 3}
+kNN (k=5),1,0.9659848042080654,0.9178082191780822,{'clf__n_neighbors': 3}
+kNN (k=5),2,0.9590298071303331,0.9863013698630136,{'clf__n_neighbors': 3}
+kNN (k=5),3,0.955698421975453,0.958904109589041,{'clf__n_neighbors': 5}
+kNN (k=5),4,0.9590882524839277,0.9452054794520548,{'clf__n_neighbors': 9}
+kNN (k=5),5,0.955406195207481,0.9864864864864865,{'clf__n_neighbors': 5}
+kNN (k=5),6,0.9453535943892462,0.9726027397260274,{'clf__n_neighbors': 3}
+kNN (k=5),7,0.9659848042080654,0.9178082191780822,{'clf__n_neighbors': 1}
+kNN (k=5),8,0.9660432495616599,0.958904109589041,{'clf__n_neighbors': 9}
+kNN (k=5),9,0.9660432495616599,0.9315068493150684,{'clf__n_neighbors': 3}
