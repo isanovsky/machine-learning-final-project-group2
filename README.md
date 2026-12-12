@@ -1,9 +1,4 @@
-# Dermatology (Erythemato-Squamous Disease) Rater-Robust Conformal Prediction (RRCP) — ML Final Project
-
-Created by: Group 2
-1. Ichsan Ali Darmawan
-2. Yohanes Gideon Omega Lekatompessy
-3. Jason Clarence Young
+# Dermatology (Erythemato-Squamous Disease) Classification — ML Final Project
 
 Course: *Introduction to Machine Learning (Q)*, Department of Mathematics, ITS, 2026.
 Dataset: [Kaggle — Dermatology Dataset (Classification)](https://www.kaggle.com/datasets/olcaybolat1/dermatology-dataset-classification) (UCI Dermatology, 366 patients, 34 features, 6 classes).
@@ -18,7 +13,8 @@ machine-learning-project/
 │   ├── 01_EDA.ipynb              # exploratory data analysis (H1-H12) with explanations
 │   ├── 02_Baselines_Overfitting.ipynb   # 9 baseline models + overfitting & leakage analysis
 │   ├── 03_RRCP_RCNB.ipynb        # proposed model: RRCP (rater-robust conformal prediction) + RC-NB
-│   └── 04_WBC_Second_Dataset.ipynb      # second dataset: EDA, baselines, overfitting, RRCP, cross-dataset
+│   ├── 04_WBC_Second_Dataset.ipynb      # second dataset: EDA, baselines, overfitting, RRCP, cross-dataset
+│   └── 05_Confusion_Learning_Curves.ipynb  # confusion matrices (clean + worst re-rating) and learning curves of RC-NB vs RF
 ├── src/                          # shared code used by the notebooks
 │   ├── config.py                 # paths, seed, feature groups, class names
 │   ├── data.py                   # loading + validation of the CSV
@@ -49,7 +45,7 @@ python -m ipykernel install --user --name derm-ml --display-name "Python (derm-m
 jupyter lab
 ```
 
-Then open `notebooks/01_EDA.ipynb`, choose the kernel **Python (derm-ml)**, and run *Run → Run All Cells*. Do the same for `02_Baselines_Overfitting.ipynb`, `03_RRCP_RCNB.ipynb` and `04_WBC_Second_Dataset.ipynb`.
+Then open `notebooks/01_EDA.ipynb`, choose the kernel **Python (derm-ml)**, and run *Run → Run All Cells*. Do the same for `02_Baselines_Overfitting.ipynb`, `03_RRCP_RCNB.ipynb`, `04_WBC_Second_Dataset.ipynb` and `05_Confusion_Learning_Curves.ipynb` (run 05 after 03 and 04, because it checks its numbers against their results).
 
 Run the notebooks in order (01 → 04; notebook 04 reads the saved results of 03 for the cross-dataset table). Approximate runtimes: 01 under 1 minute, 02 about 4–10 minutes, 03 about 12–15 minutes, 04 about 7 minutes. Notebooks 02–04 have a `FAST = True` switch in their first code cell for a 2–3 minute check run.
 
@@ -61,6 +57,7 @@ jupyter nbconvert --to notebook --execute --inplace 01_EDA.ipynb
 jupyter nbconvert --to notebook --execute --inplace 02_Baselines_Overfitting.ipynb
 jupyter nbconvert --to notebook --execute --inplace 03_RRCP_RCNB.ipynb --ExecutePreprocessor.timeout=3600
 jupyter nbconvert --to notebook --execute --inplace 04_WBC_Second_Dataset.ipynb --ExecutePreprocessor.timeout=3600
+jupyter nbconvert --to notebook --execute --inplace 05_Confusion_Learning_Curves.ipynb --ExecutePreprocessor.timeout=3600
 ```
 
 If PowerShell blocks `Activate.ps1`, run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
