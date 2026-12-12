@@ -1,6 +1,6 @@
 # Dermatology (Erythemato-Squamous Disease) Classification — ML Final Project
 
-Author: 
+Author :
 1. Ichsan Ali Darmawan
 2. Yohanes Gideon Omega Lekatompessy
 3. Jason Clarence Young
