@@ -1,5 +1,10 @@
 # Dermatology (Erythemato-Squamous Disease) Classification — ML Final Project
 
+Author: 
+1. Ichsan Ali Darmawan
+2. Yohanes Gideon Omega Lekatompessy
+3. Jason Clarence Young
+
 Course: *Introduction to Machine Learning (Q)*, Department of Mathematics, ITS, 2026.
 Dataset: [Kaggle — Dermatology Dataset (Classification)](https://www.kaggle.com/datasets/olcaybolat1/dermatology-dataset-classification) (UCI Dermatology, 366 patients, 34 features, 6 classes).
 Second dataset: [UCI Breast Cancer Wisconsin (Original)](https://archive.ics.uci.edu/dataset/15) (699 samples, 9 cytologist scores on a 1–10 scale, benign/malignant). Not the 569-sample WDBC dataset.
